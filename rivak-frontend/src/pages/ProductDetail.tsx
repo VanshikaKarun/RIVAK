@@ -22,7 +22,7 @@ function Accordion({ title, children, defaultOpen = false }: { title: string; ch
   return (
     <div className="border-b hairline">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between py-5 text-left">
-        <span className="font-display text-2xl font-medium text-plum-900">{title}</span>
+        <span className="font-display text-lg font-medium text-plum-900 sm:text-2xl">{title}</span>
         <PlusIcon width={20} height={20} className={`text-plum-900 transition duration-300 ${open ? 'rotate-45' : ''}`} />
       </button>
       <div className={`grid transition-all duration-300 ${open ? 'grid-rows-[1fr] pb-6 opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
@@ -34,7 +34,7 @@ function Accordion({ title, children, defaultOpen = false }: { title: string; ch
 
 export default function ProductDetail() {
   const { code = '' } = useParams()
-  const { toast } = useApp()
+  const { toast, addToCart } = useApp()
   const { data: p, loading } = useAsync(() => getProduct(code), [code])
   const related = useAsync(() => (p ? getRelated(p, 4) : Promise.resolve([])), [p?.id])
   const recent = useAsync(() => getProductsByCodes(getRecent().filter((c) => c !== code).slice(0, 4)), [code])
@@ -91,6 +91,15 @@ export default function ProductDetail() {
       setHint(true)
       toast('Pick a size first — or tap again to ask us for help')
     }
+  }
+
+  function add() {
+    if (!size && p!.sizes.length > 1) {
+      setHint(true)
+      toast('Please pick a size first')
+      return
+    }
+    addToCart(p!.code, size || p!.sizes[0])
   }
 
   async function share() {
@@ -155,9 +164,9 @@ export default function ProductDetail() {
         {/* info */}
         <div>
           <p className="eyebrow">{parent ? `${parent.name} · ${cat?.name}` : cat?.name}</p>
-          <h1 className="mt-3 text-5xl font-medium leading-[1.02] text-plum-900 sm:text-6xl">{p.name}</h1>
+          <h1 className="mt-2 text-[1.75rem] font-medium leading-tight text-plum-900 sm:text-5xl">{p.name}</h1>
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 sm:mt-6 gap-y-2">
             <PriceTag product={p} size="lg" />
             {p.inStock ? (
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700"><CheckIcon width={16} height={16} /> In stock</span>
@@ -167,7 +176,7 @@ export default function ProductDetail() {
           </div>
           {p.discountPercent ? <p className="mt-2 text-sm text-gold-600">You save {inr(p.price - salePrice(p))} on this style</p> : null}
 
-          <p className="mt-6 max-w-lg leading-relaxed text-ink/70">{p.description}</p>
+          <p className="mt-4 max-w-lg text-sm leading-relaxed sm:mt-6 sm:text-base text-ink/70">{p.description}</p>
 
           <div className="mt-8">
             <p className="mb-3 text-sm font-medium text-plum-900">
@@ -178,15 +187,18 @@ export default function ProductDetail() {
             </div>
           </div>
 
-          <div className="mt-9 flex gap-3">
-            <a href={waHref} onClick={order} target="_blank" rel="noopener noreferrer" className="btn-wa flex-1 !py-4 text-base shadow-lg shadow-wa/25">
-              <WhatsAppIcon width={22} height={22} /> {p.inStock ? 'Order on WhatsApp' : 'Ask about availability'}
-            </a>
+          <div className="mt-7 flex gap-3">
+            <button onClick={add} disabled={!p.inStock} className="btn-plum flex-1 !py-4 disabled:pointer-events-none disabled:opacity-40">
+              {p.inStock ? 'Add to cart' : 'Sold out'}
+            </button>
             <WishlistButton product={p} size={56} className="!bg-white ring-1 ring-plum-900/15" />
             <button onClick={share} aria-label="Share" className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-plum-900 ring-1 ring-plum-900/15 transition hover:scale-105">
               <ShareIcon width={21} height={21} />
             </button>
           </div>
+          <a href={waHref} onClick={order} target="_blank" rel="noopener noreferrer" className="btn-wa mt-3 w-full !py-4 shadow-lg shadow-wa/25">
+            <WhatsAppIcon width={20} height={20} /> {p.inStock ? 'Order on WhatsApp' : 'Ask about availability'}
+          </a>
           <p className="mt-3 text-xs text-ink/45">Opens WhatsApp with this product&apos;s details filled in. No payment is taken on this site.</p>
 
           <div className="mt-10 border-t hairline">
@@ -208,7 +220,7 @@ export default function ProductDetail() {
             </Accordion>
             <Accordion title="How to order">
               <ol className="list-decimal space-y-2 pl-5">
-                <li>Choose your size above.</li>
+                <li>Choose your size, then add to cart or order straight away.</li>
                 <li>Tap <strong>Order on WhatsApp</strong> — the product details are filled in for you.</li>
                 <li>We confirm availability, delivery and payment with you on chat.</li>
               </ol>
@@ -223,7 +235,7 @@ export default function ProductDetail() {
       </div>
 
       {related.data && related.data.length > 0 && (
-        <section className="pt-24">
+        <section className="pt-12 sm:pt-24">
           <SectionHeading eyebrow="You may also like" title="Similar styles" />
           <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
             {related.data.map((r) => <ProductCard key={r.id} product={r} />)}
@@ -232,7 +244,7 @@ export default function ProductDetail() {
       )}
 
       {recent.data && recent.data.length > 0 && (
-        <section className="pt-24">
+        <section className="pt-12 sm:pt-24">
           <SectionHeading eyebrow="Pick up where you left off" title="Recently viewed" />
           <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
             {recent.data.map((r) => <ProductCard key={r.id} product={r} />)}
@@ -246,8 +258,11 @@ export default function ProductDetail() {
           <p className="truncate text-xs text-ink/50">{size ? `Size ${size}` : 'Select a size'}</p>
           <p className="text-xl font-semibold text-plum-900">{inr(salePrice(p))}</p>
         </div>
-        <a href={waHref} onClick={order} target="_blank" rel="noopener noreferrer" className="btn-wa ml-auto !px-6">
-          <WhatsAppIcon width={20} height={20} /> {p.inStock ? 'Order' : 'Ask'}
+        <button onClick={add} disabled={!p.inStock} className="btn-plum ml-auto !px-5 disabled:opacity-40">
+          {p.inStock ? 'Add to cart' : 'Sold out'}
+        </button>
+        <a href={waHref} onClick={order} target="_blank" rel="noopener noreferrer" className="btn-wa !px-4" aria-label={p.inStock ? 'Order on WhatsApp' : 'Ask about availability'}>
+          <WhatsAppIcon width={20} height={20} />
         </a>
       </div>
 

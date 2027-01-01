@@ -5,7 +5,7 @@ import PriceTag from './PriceTag'
 import WishlistButton from './WishlistButton'
 
 export default function ProductCard({ product: p }: { product: Product }) {
-  const { openQuickView } = useApp()
+  const { openQuickView, addToCart } = useApp()
   const second = p.images[1]
 
   return (
@@ -65,16 +65,23 @@ export default function ProductCard({ product: p }: { product: Product }) {
 
       <WishlistButton product={p} className="absolute right-3 top-3" />
 
-      <div className="px-1 pt-3.5">
+      <div className="px-1 pt-2.5 sm:pt-3.5">
         <p className="mb-1 text-[11px] uppercase tracking-[0.18em] text-ink/45">
           {p.colour} · {p.sizes.length} {p.sizes.length === 1 ? 'size' : 'sizes'}
         </p>
-        <Link to={`/product/${p.code}`} className="line-clamp-2 min-h-[2.7em] text-[15px] font-medium leading-snug text-ink transition hover:text-plum-700">
+        <Link to={`/product/${p.code}`} className="line-clamp-2 min-h-[2.7em] text-[13px] font-medium leading-snug sm:text-[15px] text-ink transition hover:text-plum-700">
           {p.name}
         </Link>
         <div className="mt-1">
           <PriceTag product={p} />
         </div>
+        <button
+          onClick={() => (p.sizes.length === 1 ? addToCart(p.code, p.sizes[0]) : openQuickView(p))}
+          disabled={!p.inStock}
+          className="mt-2 w-full rounded-full border border-plum-900/25 py-1.5 text-xs sm:mt-2.5 sm:py-2 sm:text-[13px] font-medium text-plum-900 transition hover:bg-plum-900 hover:text-white disabled:pointer-events-none disabled:opacity-40"
+        >
+          {p.inStock ? 'Add to cart' : 'Sold out'}
+        </button>
       </div>
     </article>
   )

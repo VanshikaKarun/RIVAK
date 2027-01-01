@@ -2,7 +2,20 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import QuickView from '../components/QuickView'
 import type { Product } from '../types'
 
+export interface CartItem {
+  code: string
+  size: string
+  qty: number
+}
+
 interface Ctx {
+  cart: CartItem[]
+  /** total pieces across all cart lines */
+  cartCount: number
+  addToCart: (code: string, size: string) => void
+  setQty: (code: string, size: string, qty: number) => void
+  removeFromCart: (code: string, size: string) => void
+  clearCart: () => void
   wishlist: string[]
   isSaved: (code: string) => boolean
   toggleSaved: (p: Pick<Product, 'code' | 'name'>) => void
@@ -24,10 +37,33 @@ function load(): string[] {
   }
 }
 
+const CART_KEY = 'rivak.cart'
+const MAX_QTY = 20
+
+function loadCart(): CartItem[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CART_KEY) ?? '[]')
+    return Array.isArray(v)
+      ? v.filter((x) => typeof x?.code === 'string' && typeof x.size === 'string' && Number.isInteger(x.qty) && x.qty > 0)
+      : []
+  } catch {
+    return []
+  }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [wishlist, setWishlist] = useState<string[]>(load)
   const [message, setMessage] = useState<string | null>(null)
   const [quick, setQuick] = useState<Product | null>(null)
+  const [cart, setCart] = useState<CartItem[]>(loadCart)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(cart))
+    } catch {
+      /* storage unavailable — cart just won't persist */
+    }
+  }, [cart])
 
   useEffect(() => {
     try {
@@ -47,6 +83,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(
     () => ({
+      cart,
+      cartCount: cart.reduce((n, c) => n + c.qty, 0),
+      addToCart: (code, size) => {
+        setCart((all) =>
+          all.some((c) => c.code === code && c.size === size)
+            ? all.map((c) => (c.code === code && c.size === size ? { ...c, qty: Math.min(c.qty + 1, MAX_QTY) } : c))
+            : [...all, { code, size, qty: 1 }],
+        )
+        setMessage('Added to cart')
+      },
+      setQty: (code, size, qty) =>
+        setCart((all) => all.map((c) => (c.code === code && c.size === size ? { ...c, qty: Math.max(1, Math.min(qty, MAX_QTY)) } : c))),
+      removeFromCart: (code, size) => setCart((all) => all.filter((c) => !(c.code === code && c.size === size))),
+      clearCart: () => setCart([]),
       wishlist,
       isSaved: (code) => wishlist.includes(code),
       toggleSaved: (p) => {
@@ -60,7 +110,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast,
       openQuickView: setQuick,
     }),
-    [wishlist, toast],
+    [cart, wishlist, toast],
   )
 
   return (
@@ -70,7 +120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       {message && (
         <div
           role="status"
-          className="fixed bottom-24 left-1/2 z-[80] -translate-x-1/2 rounded-full bg-plum-950 px-5 py-3 text-sm text-white shadow-2xl md:bottom-8"
+          className="fixed bottom-24 left-1/2 z-[80] -translate-x-1/2 whitespace-nowrap rounded-full bg-plum-950 px-5 py-3 text-sm text-white shadow-2xl md:bottom-8"
           style={{ animation: 'toast-in 0.35s var(--ease-out-expo) both' }}
         >
           {message}

@@ -6,7 +6,7 @@
 export const SITE = {
   name: 'Rivak Enterprises',
   brand: 'Rivak',
-  tagline: 'Dressed in Elegance',
+  tagline: 'Women and kids clothing',
   phoneDisplay: '+91 82869 55631',
   phoneTel: '+918286955631',
   /** WhatsApp number in international format, digits only */

@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
-import { changePassword, MIN_PASSWORD } from '../../lib/auth'
+import { MIN_PASSWORD } from '../../lib/auth'
 import { Field, inputCls } from '../ui'
 
 export default function ChangePassword() {
-  const { user, refresh, logout } = useAuth()
+  const { user, changePassword, logout } = useAuth()
   const { toast } = useApp()
   const navigate = useNavigate()
   const [current, setCurrent] = useState('')
@@ -17,13 +17,12 @@ export default function ChangePassword() {
   if (!user) return null
   const forced = user.mustChange
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
     if (next !== confirm) return setError('The new passwords don’t match.')
     try {
-      changePassword(user!.username, current, next)
-      refresh()
+      await changePassword(current, next)
       toast('Password updated')
       navigate('/admin', { replace: true })
     } catch (err) {

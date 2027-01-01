@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ExternalIcon, ImageIcon, PlusIcon, TrashIcon } from '../../components/Icons'
 import PriceTag from '../../components/PriceTag'
@@ -6,8 +6,10 @@ import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
 import { CATEGORIES } from '../../data/products'
 import { inr, salePrice } from '../../lib/format'
-import { fileToDataUrl } from '../../lib/image'
-import { createProduct, getAll, nextCode, removeProducts, subscribe, updateProduct, type ProductInput } from '../../lib/store'
+import { resizeImage } from '../../lib/image'
+import { bulkAction, createProduct, updateProduct, uploadImage, useProducts, type ProductInput } from '../../lib/store'
+import { mediaUrl } from '../../lib/http'
+import type { Product } from '../../types'
 import { Card, ConfirmDialog, Field, inputCls, PageHeader, Toggle } from '../ui'
 
 const LEAVES = CATEGORIES.filter((c) => !CATEGORIES.some((x) => x.parent === c.slug))
@@ -34,7 +36,7 @@ interface Draft {
 }
 
 const blank = (): Draft => ({
-  name: '', category: 'girls', code: nextCode('girls'), description: '', price: '', discount: '', sizes: [], colour: '', fabric: '', fit: '',
+  name: '', category: 'girls', code: '', description: '', price: '', discount: '', sizes: [], colour: '', fabric: '', fit: '',
   images: [], inStock: true, active: true, featured: false, isNew: true,
 })
 
@@ -60,9 +62,10 @@ function validate(d: Draft): Errors {
 export default function ProductForm() {
   const { code: param } = useParams()
   const editing = !!param && param !== 'new'
-  const all = useSyncExternalStore(subscribe, getAll)
+  const { products: all, loaded } = useProducts()
   const existing = editing ? all.find((p) => p.code === param) : undefined
 
+  if (editing && !loaded && !existing) return <p className="p-10 text-center text-sm text-ink/40" role="status">Loading…</p>
   if (editing && !existing) {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-plum-900/10 bg-white p-10 text-center">
@@ -75,11 +78,12 @@ export default function ProductForm() {
   return <Form key={param} existing={existing} />
 }
 
-function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
+function Form({ existing }: { existing?: Product }) {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast } = useApp()
-  const by = user?.username ?? 'unknown'
+  const isAdmin = user?.role === 'ADMIN'
+  const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const initial = useMemo<Draft>(
@@ -120,7 +124,6 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
 
   function set<K extends keyof Draft>(k: K, v: Draft[K]) {
     const next = { ...latest.current, [k]: v }
-    if (!existing && k === 'category') next.code = nextCode(v as string)
     latest.current = next
     setD(next)
     if (submitted) setErrors(validate(next))
@@ -144,7 +147,7 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
     const problems: string[] = []
     for (const f of list) {
       try {
-        added.push(await fileToDataUrl(f))
+        added.push(mediaUrl(await uploadImage(await resizeImage(f))))
       } catch (e) {
         problems.push(e instanceof Error ? e.message : `Could not read ${f.name}`)
       }
@@ -164,7 +167,7 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
     set('images', next)
   }
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
     setSaveErr('')
     setSubmitted(true)
@@ -176,7 +179,6 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
     }
     const discount = d.discount === '' ? 0 : Number(d.discount)
     const payload: ProductInput = {
-      code: d.code,
       name: d.name.trim(),
       description: d.description.trim(),
       category: d.category,
@@ -192,14 +194,16 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
       isNew: d.isNew,
       active: d.active,
     }
+    setSaving(true)
     try {
-      if (existing) updateProduct(existing.code, payload, by)
-      else createProduct(payload, by)
+      if (existing) await updateProduct(existing.code, payload)
+      else await createProduct(payload)
       setSaved(true)
       toast(existing ? 'Changes saved' : 'Product added')
       navigate('/admin/products')
     } catch (err) {
       setSaveErr(err instanceof Error ? err.message : 'Could not save.')
+      setSaving(false)
     }
   }
 
@@ -218,7 +222,7 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
             {existing && existing.active && (
               <a href={`/product/${existing.code}`} target="_blank" rel="noopener noreferrer" className="btn-ghost !py-2.5"><ExternalIcon width={16} height={16} /> View on site</a>
             )}
-            {existing && <button type="button" onClick={() => setConfirmDelete(true)} className="btn border border-red-200 !py-2.5 text-red-600 hover:bg-red-50"><TrashIcon width={16} height={16} /> Delete</button>}
+            {existing && isAdmin && <button type="button" onClick={() => setConfirmDelete(true)} className="btn border border-red-200 !py-2.5 text-red-600 hover:bg-red-50"><TrashIcon width={16} height={16} /> Delete</button>}
           </>
         }
       />
@@ -239,7 +243,7 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
                   </select>
                 </Field>
                 <Field label="Product code" htmlFor="code" hint={existing ? 'Codes can’t be changed after creation.' : 'Generated automatically from the category.'}>
-                  <input id="code" value={d.code} readOnly className={inputCls} />
+                  <input id="code" value={d.code} placeholder="Assigned when saved" readOnly className={inputCls} />
                 </Field>
               </div>
               <div {...err('description')}>
@@ -341,7 +345,7 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
               {([
                 ['inStock', 'In stock', 'Turn off to show “Sold out”.'],
                 ['active', 'Show on website', 'Hide it without deleting.'],
-                ['featured', 'Featured', 'Appears in Featured styles.'],
+                ['featured', 'Featured', 'Home page carousel (up to 10).'],
                 ['isNew', 'New arrival', 'Shows the New tag.'],
               ] as const).map(([k, l, h]) => (
                 <div key={k} className="flex items-center justify-between gap-4">
@@ -374,7 +378,7 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
 
           <div className="sticky bottom-3 z-10 flex gap-3 rounded-2xl bg-white/90 p-3 shadow-lg ring-1 ring-plum-900/10 backdrop-blur lg:static lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0">
             <Link to="/admin/products" onClick={(e) => { if (dirty && !confirm('Discard your unsaved changes?')) e.preventDefault() }} className="btn-ghost flex-1 !py-3">Cancel</Link>
-            <button type="submit" className="btn-plum flex-[2] !py-3">{existing ? 'Save changes' : 'Add product'}</button>
+            <button type="submit" disabled={saving || busy} className="btn-plum flex-[2] !py-3 disabled:opacity-60">{existing ? 'Save changes' : 'Add product'}</button>
           </div>
           {dirty && <p className="text-center text-xs text-amber-700">You have unsaved changes.</p>}
         </aside>
@@ -387,11 +391,16 @@ function Form({ existing }: { existing?: ReturnType<typeof getAll>[number] }) {
           confirmLabel="Delete"
           danger
           onCancel={() => setConfirmDelete(false)}
-          onConfirm={() => {
-            removeProducts([existing.code])
-            setSaved(true)
-            toast('Product deleted')
-            navigate('/admin/products')
+          onConfirm={async () => {
+            setConfirmDelete(false)
+            try {
+              await bulkAction([existing.code], 'DELETE')
+              setSaved(true)
+              toast('Product deleted')
+              navigate('/admin/products')
+            } catch (err) {
+              setSaveErr(err instanceof Error ? err.message : 'Could not delete.')
+            }
           }}
         />
       )}

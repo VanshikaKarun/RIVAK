@@ -128,6 +128,13 @@ export const HeartIcon = (p: P & { filled?: boolean }) => {
   )
 }
 
+export const CartIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M5 8h14l-1 12H6L5 8Z" />
+    <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+  </svg>
+)
+
 export const ShareIcon = (p: P) => (
   <svg {...base(p)}>
     <circle cx="18" cy="5" r="2.5" />

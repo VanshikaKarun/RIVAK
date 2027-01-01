@@ -7,7 +7,7 @@ import ProductCard from '../components/ProductCard'
 import { CATEGORIES } from '../data/products'
 import { useAsync } from '../hooks/useAsync'
 import { usePageTitle } from '../hooks/usePageTitle'
-import { getCounts, getSizes, listProducts } from '../lib/api'
+import { getSizes, listProducts } from '../lib/api'
 import type { ListParams } from '../types'
 
 const PAGE = 12
@@ -23,6 +23,10 @@ const PILLS = [
   { to: '/shop', slug: '', label: 'All' },
   { to: '/shop/ladies', slug: 'ladies', label: 'Ladies' },
   { to: '/shop/kids', slug: 'kids', label: 'Kids' },
+]
+
+const KID_PILLS = [
+  { to: '/shop/kids', slug: 'kids', label: 'All kids' },
   { to: '/shop/kids/girls', slug: 'girls', label: 'Girls' },
   { to: '/shop/kids/boys', slug: 'boys', label: 'Boys' },
 ]
@@ -44,16 +48,18 @@ export default function Shop() {
   const price = sp.get('price') ?? ''
   const inStockOnly = sp.get('stock') === '1'
 
-  usePageTitle(category ? category.name : q ? `Search: ${q}` : 'All Products')
+  const featuredOnly = sp.get('featured') === '1'
+  const inKids = slug === 'kids' || category?.parent === 'kids'
+
+  usePageTitle(category ? category.name : q ? `Search: ${q}` : featuredOnly ? 'Featured styles' : 'All Products')
 
   const sizes = useAsync(() => getSizes(slug || undefined), [slug])
-  const counts = useAsync(() => getCounts(), [])
   const list = useAsync(
-    () => listProducts({ category: slug || undefined, q, sort, size: size || undefined, price: price || undefined, inStockOnly }),
-    [slug, q, sort, size, price, inStockOnly],
+    () => listProducts({ category: slug || undefined, q, sort, size: size || undefined, price: price || undefined, inStockOnly, featuredOnly }),
+    [slug, q, sort, size, price, inStockOnly, featuredOnly],
   )
 
-  useEffect(() => setVisible(PAGE), [slug, q, sort, size, price, inStockOnly])
+  useEffect(() => setVisible(PAGE), [slug, q, sort, size, price, inStockOnly, featuredOnly])
 
   useEffect(() => {
     document.body.style.overflow = sheet ? 'hidden' : ''
@@ -79,6 +85,7 @@ export default function Shop() {
   if (size) chips.push({ label: `Size ${size}`, clear: () => setParam('size', '') })
   if (price) chips.push({ label: PRICE_BUCKETS.find((b) => b.v === price)?.l ?? price, clear: () => setParam('price', '') })
   if (inStockOnly) chips.push({ label: 'In stock', clear: () => setParam('stock', '') })
+  if (featuredOnly) chips.push({ label: 'Featured', clear: () => setParam('featured', '') })
 
   const items = list.data ?? []
   const shown = items.slice(0, visible)
@@ -94,35 +101,34 @@ export default function Shop() {
   }
 
   const filterProps = { q, size, price, inStockOnly, sizes: sizes.data ?? [], onChange: (k: 'q' | 'size' | 'price' | 'stock', v: string) => setParam(k, v) }
-  const title = category?.name ?? (q ? `Results for “${q}”` : 'All products')
-  const total = counts.data?.[slug || 'all']
+  const title = category?.name ?? (q ? `Results for “${q}”` : featuredOnly ? 'Featured styles' : 'All products')
 
   return (
-    <div className="container-x pb-8 pt-8 sm:pt-12">
+    <div className="container-x pb-8 pt-5 sm:pt-12">
       {/* heading */}
-      <nav className="mb-5 text-xs uppercase tracking-[0.18em] text-ink/45" aria-label="Breadcrumb">
+      <nav className="mb-3 text-[11px] uppercase sm:mb-5 sm:text-xs tracking-[0.18em] text-ink/45" aria-label="Breadcrumb">
         <Link to="/" className="hover:text-plum-900">Home</Link> / <Link to="/shop" className="hover:text-plum-900">Shop</Link>
         {parent && <> / <Link to={`/shop/${parent.slug}`} className="hover:text-plum-900">{parent.name}</Link></>}
         {category && <> / <span className="text-plum-900">{category.name}</span></>}
       </nav>
-      <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+      <div className="flex flex-col justify-between gap-4 sm:gap-6 lg:flex-row lg:items-end">
         <div>
-          <h1 className="text-6xl font-medium leading-none text-plum-900 sm:text-8xl">
+          <h1 className="text-3xl font-medium leading-tight text-plum-900 sm:text-6xl">
             {title}
-            {total !== undefined && !q && <sup className="ml-3 align-super font-sans text-sm font-medium text-gold-600">{total}</sup>}
           </h1>
-          {category && <p className="mt-4 max-w-xl text-ink/60">{category.blurb}</p>}
+          {category && <p className="mt-1.5 max-w-xl text-sm text-ink/60 sm:mt-4 sm:text-base">{category.blurb}</p>}
         </div>
+        <div className="space-y-2">
         <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:px-0" role="tablist" aria-label="Categories">
           {PILLS.map((p) => {
-            const on = p.slug === slug
+            const on = p.slug === slug || (p.slug === 'kids' && inKids)
             return (
               <Link
                 key={p.label}
                 to={p.to}
                 role="tab"
                 aria-selected={on}
-                className={`shrink-0 rounded-full border px-5 py-2.5 text-sm font-medium transition ${
+                className={`shrink-0 rounded-full border px-4 py-2 text-[13px] font-medium transition sm:px-5 sm:py-2.5 sm:text-sm ${
                   on ? 'border-plum-900 bg-plum-900 text-white' : 'border-plum-900/15 bg-white hover:border-plum-900'
                 }`}
               >
@@ -131,10 +137,25 @@ export default function Shop() {
             )
           })}
         </div>
+        {inKids && (
+          <div className="flex gap-2" aria-label="Kids sections">
+            {KID_PILLS.map((p) => (
+              <Link
+                key={p.slug}
+                to={p.to}
+                aria-current={p.slug === slug ? 'page' : undefined}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${p.slug === slug ? 'bg-lav-200 text-plum-900' : 'text-ink/55 hover:text-plum-900'}`}
+              >
+                {p.label}
+              </Link>
+            ))}
+          </div>
+        )}
+        </div>
       </div>
 
       {/* toolbar */}
-      <div className="sticky top-[4.5rem] z-20 -mx-5 mt-8 flex items-center justify-between gap-3 border-y hairline bg-ivory/90 px-5 py-3 backdrop-blur-lg sm:top-24 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:border-t-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+      <div className="sticky top-16 z-20 -mx-5 mt-4 sm:mt-8 flex items-center justify-between gap-3 border-y hairline bg-ivory/90 px-5 py-3 backdrop-blur-lg sm:top-24 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:border-t-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
         <button
           onClick={() => setSheet(true)}
           className="inline-flex items-center gap-2 rounded-full border border-plum-900/20 bg-white px-5 py-2.5 text-sm font-medium lg:hidden"
@@ -157,7 +178,7 @@ export default function Shop() {
         </label>
       </div>
 
-      <div className="mt-8 grid gap-12 lg:grid-cols-[17rem_1fr]">
+      <div className="mt-5 grid gap-12 sm:mt-8 lg:grid-cols-[17rem_1fr]">
         <aside className="hidden lg:block">
           <div className="sticky top-32">
             <FilterPanel {...filterProps} />
@@ -180,7 +201,7 @@ export default function Shop() {
             <CardSkeletons n={6} />
           ) : items.length === 0 ? (
             <div className="rounded-[2rem] border hairline bg-white px-6 py-24 text-center">
-              <p className="font-display text-5xl text-plum-900">Nothing here yet</p>
+              <p className="font-display text-2xl text-plum-900 sm:text-5xl">Nothing here yet</p>
               <p className="mx-auto mt-3 max-w-sm text-ink/55">No styles match those filters. Try removing one, or ask us on WhatsApp — we may have it in the shop.</p>
               <button onClick={clearAll} className="btn-plum mt-8">Clear filters</button>
             </div>
@@ -209,7 +230,7 @@ export default function Shop() {
           <button className="absolute inset-0 bg-plum-950/60 backdrop-blur-sm" aria-label="Close filters" onClick={() => setSheet(false)} style={{ animation: 'fade-in .25s ease both' }} />
           <div className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-[2rem] bg-ivory shadow-2xl" style={{ animation: 'sheet-up .45s var(--ease-out-expo) both' }}>
             <div className="flex items-center justify-between px-6 pb-2 pt-5">
-              <h2 className="text-3xl font-medium text-plum-900">Filters</h2>
+              <h2 className="text-2xl font-medium text-plum-900">Filters</h2>
               <button onClick={() => setSheet(false)} aria-label="Close" className="rounded-full p-2 hover:bg-plum-900/5"><CloseIcon width={22} height={22} /></button>
             </div>
             <div className="flex-1 overflow-y-auto px-6 py-4"><FilterPanel {...filterProps} /></div>

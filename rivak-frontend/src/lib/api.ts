@@ -1,14 +1,29 @@
 /**
- * Data access layer.
- *
- * Right now this reads from in-memory sample data. When the Spring Boot backend
- * is ready, only this file changes: each function becomes a `fetch('/api/...')`
- * call returning the same shapes, and nothing in the UI needs to be touched.
+ * Public catalog. The list comes from the backend (hidden products are never sent); searching,
+ * filtering and sorting happen here so browsing stays instant.
  */
 import { CATEGORIES } from '../data/products'
 import type { Category, ListParams, Product } from '../types'
 import { salePrice } from './format'
-import { visible } from './store'
+import { mediaUrl, request } from './http'
+
+const FRESH_MS = 15000
+let cache: { at: number; items: Promise<Product[]> } | null = null
+
+export const withMedia = (p: Product): Product => ({ ...p, discountPercent: p.discountPercent ?? undefined, images: p.images.map(mediaUrl) })
+
+function catalog(): Promise<Product[]> {
+  if (cache && Date.now() - cache.at < FRESH_MS) return cache.items
+  const items = request<Product[]>('/api/products').then((list) => list.map(withMedia))
+  cache = { at: Date.now(), items }
+  items.catch(() => clearCatalogCache())
+  return items
+}
+
+/** Call after admin changes so the website shows them straight away. */
+export function clearCatalogCache() {
+  cache = null
+}
 
 const tick = <T>(value: T) => Promise.resolve(value)
 
@@ -22,9 +37,9 @@ export const getCategories = () => tick<Category[]>(CATEGORIES)
 
 export const getCategory = (slug: string) => tick(CATEGORIES.find((c) => c.slug === slug))
 
-export function listProducts(params: ListParams = {}): Promise<Product[]> {
-  const { category, q, sort = 'new', size, price, inStockOnly } = params
-  let items = visible().slice()
+export async function listProducts(params: ListParams = {}): Promise<Product[]> {
+  const { category, q, sort = 'new', size, price, inStockOnly, featuredOnly } = params
+  let items = (await catalog()).slice()
 
   if (category) {
     const leaves = leafSlugs(category)
@@ -45,6 +60,7 @@ export function listProducts(params: ListParams = {}): Promise<Product[]> {
     items = items.filter((p) => salePrice(p) >= min && salePrice(p) < max)
   }
   if (inStockOnly) items = items.filter((p) => p.inStock)
+  if (featuredOnly) items = items.filter((p) => p.featured)
 
   switch (sort) {
     case 'price-asc':
@@ -57,50 +73,39 @@ export function listProducts(params: ListParams = {}): Promise<Product[]> {
       items.sort((a, b) => (b.discountPercent ?? 0) - (a.discountPercent ?? 0))
       break
     default:
-      items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      // new arrivals first, then newest
+      items.sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.createdAt.localeCompare(a.createdAt))
   }
-  return tick(items)
+  return items
 }
 
-export const getProduct = (code: string) =>
-  tick(visible().find((p) => p.code.toLowerCase() === code.toLowerCase()))
+export const getProduct = async (code: string) =>
+  (await catalog()).find((p) => p.code.toLowerCase() === code.toLowerCase())
 
 /** Distinct sizes available within a category (for the size filter). */
-export function getSizes(category?: string): Promise<string[]> {
+export async function getSizes(category?: string): Promise<string[]> {
   const leaves = category ? leafSlugs(category) : null
   const set = new Set<string>()
-  visible().filter((p) => !leaves || leaves.includes(p.category)).forEach((p) =>
+  ;(await catalog()).filter((p) => !leaves || leaves.includes(p.category)).forEach((p) =>
     p.sizes.forEach((s) => set.add(s)),
   )
   const order = (s: string) => (/^\d/.test(s) ? Number.parseInt(s, 10) : 100 + ['S', 'M', 'L', 'XL', 'XXL'].indexOf(s))
-  return tick([...set].sort((a, b) => order(a) - order(b)))
+  return [...set].sort((a, b) => order(a) - order(b))
 }
 
-export const getFeatured = (limit = 8) =>
-  tick(visible().filter((p) => p.featured && !p.isNew).slice(0, limit))
+export const getFeatured = async () => (await catalog()).filter((p) => p.featured)
 
-export const getNewArrivals = (limit = 8) =>
-  tick(visible().filter((p) => p.isNew).slice(0, limit))
+export const getOffers = async (limit = 8) =>
+  (await catalog())
+    .filter((p) => p.discountPercent)
+    .sort((a, b) => (b.discountPercent ?? 0) - (a.discountPercent ?? 0))
+    .slice(0, limit)
 
-export const getOffers = (limit = 8) =>
-  tick(
-    visible().filter((p) => p.discountPercent)
-      .sort((a, b) => (b.discountPercent ?? 0) - (a.discountPercent ?? 0))
-      .slice(0, limit),
-  )
+export const getRelated = async (p: Product, limit = 4) =>
+  (await catalog()).filter((x) => x.category === p.category && x.id !== p.id).slice(0, limit)
 
-export const getRelated = (p: Product, limit = 4) =>
-  tick(visible().filter((x) => x.category === p.category && x.id !== p.id).slice(0, limit))
-
-export const getProductsByCodes = (codes: string[]) =>
-  tick(codes.map((c) => visible().find((p) => p.code === c)).filter((p): p is Product => !!p))
-
-/** Product counts per category slug (parents include their children). */
-export function getCounts(): Promise<Record<string, number>> {
-  const out: Record<string, number> = { all: visible().length }
-  CATEGORIES.forEach((c) => {
-    const leaves = leafSlugs(c.slug)
-    out[c.slug] = visible().filter((p) => leaves.includes(p.category)).length
-  })
-  return tick(out)
+export async function getProductsByCodes(codes: string[]) {
+  if (!codes.length) return []
+  const all = await catalog()
+  return codes.map((c) => all.find((p) => p.code === c)).filter((p): p is Product => !!p)
 }

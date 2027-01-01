@@ -6,7 +6,11 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Later: proxy API calls to the Spring Boot backend
-    // proxy: { '/api': 'http://localhost:8080' },
+    // Forward API calls and uploaded photos to the Spring Boot backend, so phones on the
+    // same Wi-Fi work too (they only ever talk to this dev server).
+    proxy: {
+      '/api': { target: 'http://localhost:8080', changeOrigin: false },
+      '/uploads': { target: 'http://localhost:8080', changeOrigin: false },
+    },
   },
 })

@@ -45,16 +45,16 @@ export interface ListParams {
   /** "min-max", max optional, e.g. "1000-2000" or "3000-" */
   price?: string
   inStockOnly?: boolean
+  featuredOnly?: boolean
 }
 
 export type Role = 'ADMIN' | 'STAFF'
 
 export interface AdminUser {
+  id: number
   username: string
   name: string
   role: Role
-  /** MOCK ONLY: stored in the browser for the demo. The real backend stores a BCrypt hash. */
-  password: string
   /** must choose a new password at next login */
   mustChange: boolean
   active: boolean

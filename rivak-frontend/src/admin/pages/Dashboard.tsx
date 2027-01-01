@@ -1,10 +1,10 @@
-import { useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRightIcon, BoxIcon, PlusIcon, UploadIcon } from '../../components/Icons'
+import { ArrowRightIcon, PlusIcon, UploadIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
 import { CATEGORIES } from '../../data/products'
 import { inr, salePrice } from '../../lib/format'
-import { getAll, subscribe } from '../../lib/store'
+import { createMany, useProducts } from '../../lib/store'
 import { Badge, Card, PageHeader, Stat } from '../ui'
 
 function ago(iso: string) {
@@ -18,8 +18,23 @@ function ago(iso: string) {
 }
 
 export default function Dashboard() {
-  const products = useSyncExternalStore(subscribe, getAll)
+  const { products, loaded, error } = useProducts()
   const { user } = useAuth()
+  const [loadingSamples, setLoadingSamples] = useState(false)
+  const [sampleError, setSampleError] = useState('')
+
+  // development helper: fill an empty database with the sample catalog
+  async function loadSamples() {
+    setLoadingSamples(true)
+    setSampleError('')
+    try {
+      const { PRODUCTS } = await import('../../data/products')
+      await createMany(PRODUCTS)
+    } catch (e) {
+      setSampleError(e instanceof Error ? e.message : 'Could not load the samples.')
+    }
+    setLoadingSamples(false)
+  }
 
   const inStock = products.filter((p) => p.inStock).length
   const hidden = products.filter((p) => !p.active).length
@@ -42,6 +57,16 @@ export default function Dashboard() {
           </>
         }
       />
+
+      {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+      {import.meta.env.DEV && loaded && !error && products.length === 0 && (
+        <Card title="Your catalog is empty" subtitle="Add your own products, or load the 33 sample styles to try the website." className="mb-6">
+          <button onClick={() => void loadSamples()} disabled={loadingSamples} className="btn-plum !py-2.5 disabled:opacity-60">
+            {loadingSamples ? 'Loading…' : 'Load sample products'}
+          </button>
+          {sampleError && <p role="alert" className="mt-3 text-sm text-red-700">{sampleError}</p>}
+        </Card>
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Total products" value={products.length} sub={`${hidden} hidden from the website`} />
@@ -101,7 +126,6 @@ export default function Dashboard() {
         </Card>
       )}
 
-      <p className="mt-10 flex items-center justify-center gap-2 text-xs text-ink/40"><BoxIcon width={14} height={14} /> Demo mode — changes are saved in this browser only.</p>
     </>
   )
 }

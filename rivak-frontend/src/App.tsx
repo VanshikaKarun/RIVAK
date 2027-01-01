@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
-import About from './pages/About'
+import Cart from './pages/Cart'
 import Contact from './pages/Contact'
 import Home from './pages/Home'
 import NotFound from './pages/NotFound'
@@ -35,8 +35,8 @@ export default function App() {
           <Route path="shop/:cat" element={<Shop />} />
           <Route path="shop/:cat/:sub" element={<Shop />} />
           <Route path="product/:code" element={<ProductDetail />} />
+          <Route path="cart" element={<Cart />} />
           <Route path="wishlist" element={<Wishlist />} />
-          <Route path="about" element={<About />} />
           <Route path="contact" element={<Contact />} />
           <Route path="*" element={<NotFound />} />
         </Route>
