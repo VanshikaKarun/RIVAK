@@ -1,94 +1,86 @@
-/**
- * Mock product store used until the Spring Boot backend exists.
- * Products live in memory and are persisted to localStorage, so admin edits
- * survive a refresh and also show up on the public site.
- *
- * When the backend is ready, the admin screens swap these functions for
- * `fetch('/api/admin/products...')` calls; nothing else changes.
- */
-import { PRODUCTS as SEED } from '../data/products'
+/** Admin side of the catalog: a copy of the server's products, refreshed after each change. */
+import { useEffect, useSyncExternalStore } from 'react'
 import type { Product } from '../types'
+import { clearCatalogCache, withMedia } from './api'
+import { request } from './http'
 
-const KEY = 'rivak.products.v1'
+export type ProductInput = Omit<Product, 'id' | 'code' | 'createdAt' | 'updatedAt' | 'updatedBy'>
+export type BulkAction = 'SHOW' | 'HIDE' | 'IN_STOCK' | 'OUT_OF_STOCK' | 'FEATURE' | 'UNFEATURE' | 'DELETE'
 
-function load(): Product[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (Array.isArray(v)) return v as Product[]
-  } catch {
-    /* fall through to seed */
-  }
-  return SEED
+interface State {
+  products: Product[]
+  loaded: boolean
+  error: string
 }
 
-let products: Product[] = load()
+let state: State = { products: [], loaded: false, error: '' }
 const listeners = new Set<() => void>()
 
-function commit(next: Product[]) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next))
-  } catch {
-    throw new Error('Browser storage is full. Remove some uploaded images or products and try again (this limit only applies to the demo).')
-  }
-  products = next
+function commit(next: State) {
+  state = next
   listeners.forEach((l) => l())
 }
 
-export const subscribe = (l: () => void) => {
+const subscribe = (l: () => void) => {
   listeners.add(l)
-  return () => listeners.delete(l)
+  return () => {
+    listeners.delete(l)
+  }
 }
-export const getAll = () => products
-/** Products shown on the public site. */
-export const visible = () => products.filter((p) => p.active)
+const snapshot = () => state
 
-const PREFIX: Record<string, string> = { ladies: 'L', girls: 'G', boys: 'B' }
-
-export function nextCode(category: string): string {
-  const prefix = PREFIX[category] ?? category.charAt(0).toUpperCase()
-  const re = new RegExp(`^RVK-${prefix}-(\\d+)$`)
-  const max = products.reduce((m, p) => {
-    const hit = re.exec(p.code)
-    return hit ? Math.max(m, Number(hit[1])) : m
-  }, 0)
-  return `RVK-${prefix}-${String(max + 1).padStart(4, '0')}`
-}
-
-export const codeExists = (code: string) => products.some((p) => p.code.toLowerCase() === code.toLowerCase())
-
-export type ProductInput = Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'updatedBy'>
-
-export function createProduct(input: ProductInput, by: string): Product {
-  if (codeExists(input.code)) throw new Error(`Product code ${input.code} already exists.`)
-  const now = new Date().toISOString()
-  const p: Product = { ...input, id: input.code, createdAt: now, updatedAt: now, updatedBy: by }
-  commit([p, ...products])
-  return p
+export async function refreshProducts() {
+  try {
+    const all: Product[] = []
+    for (let page = 0; ; page++) {
+      const res = await request<{ items: Product[]; total: number }>(`/api/admin/products?page=${page}&size=200`)
+      all.push(...res.items.map(withMedia))
+      if (!res.items.length || all.length >= res.total) break
+    }
+    commit({ products: all, loaded: true, error: '' })
+  } catch (e) {
+    commit({ ...state, loaded: true, error: e instanceof Error ? e.message : 'Could not load products.' })
+  }
 }
 
-export function createMany(inputs: ProductInput[], by: string): number {
-  const now = new Date().toISOString()
-  const fresh = inputs.map<Product>((i) => ({ ...i, id: i.code, createdAt: now, updatedAt: now, updatedBy: by }))
-  commit([...fresh, ...products])
-  return fresh.length
+/** All products (including hidden ones), re-read whenever an admin screen opens. */
+export function useProducts(): State {
+  const value = useSyncExternalStore(subscribe, snapshot)
+  useEffect(() => {
+    void refreshProducts()
+  }, [])
+  return value
 }
 
-export function updateProduct(code: string, patch: Partial<ProductInput>, by: string) {
-  const now = new Date().toISOString()
-  commit(products.map((p) => (p.code === code ? { ...p, ...patch, updatedAt: now, updatedBy: by } : p)))
+async function changed<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work
+  } finally {
+    clearCatalogCache()
+    await refreshProducts()
+  }
 }
 
-export function bulkUpdate(codes: string[], patch: Partial<ProductInput>, by: string) {
-  const set = new Set(codes)
-  const now = new Date().toISOString()
-  commit(products.map((p) => (set.has(p.code) ? { ...p, ...patch, updatedAt: now, updatedBy: by } : p)))
+export const createProduct = (input: ProductInput) => changed(request<Product>('/api/admin/products', { method: 'POST', body: input }))
+
+export const updateProduct = (code: string, input: ProductInput) =>
+  changed(request<Product>(`/api/admin/products/${encodeURIComponent(code)}`, { method: 'PUT', body: input }))
+
+/** Changes a few fields of an existing product (the server expects the whole record). */
+export function patchProduct(code: string, patch: Partial<ProductInput>) {
+  const current = state.products.find((p) => p.code === code)
+  if (!current) return Promise.reject(new Error('Product not found.'))
+  return updateProduct(code, { ...current, ...patch })
 }
 
-export function removeProducts(codes: string[]) {
-  const set = new Set(codes)
-  commit(products.filter((p) => !set.has(p.code)))
-}
+export const bulkAction = (codes: string[], action: BulkAction) =>
+  changed(request<{ affected: number }>('/api/admin/products/bulk', { method: 'POST', body: { codes, action } }))
 
-export function resetDemoData() {
-  commit(SEED)
+export const createMany = (products: ProductInput[]) =>
+  changed(request<{ created: number }>('/api/admin/products/import', { method: 'POST', body: { products } }))
+
+export async function uploadImage(file: Blob): Promise<string> {
+  const form = new FormData()
+  form.append('file', file, 'photo.jpg')
+  return (await request<{ url: string }>('/api/admin/uploads', { method: 'POST', body: form })).url
 }

@@ -32,27 +32,27 @@ export default function Contact() {
         Questions about a style, size or availability? Message us — we reply fastest on WhatsApp.
       </PageHero>
 
-      <div className="container-x py-14">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="container-x py-8 sm:py-14">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {cards.map(({ icon: Icon, t, body, href, ext }) => (
             <a
               key={t}
               href={href}
               {...(ext ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              className="group rounded-3xl border hairline bg-white p-7 transition hover:-translate-y-1 hover:border-gold-500/60 hover:shadow-xl hover:shadow-plum-900/10"
+              className="group rounded-3xl border hairline bg-white p-4 sm:p-7 transition hover:-translate-y-1 hover:border-gold-500/60 hover:shadow-xl hover:shadow-plum-900/10"
             >
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-lav-100 text-plum-900 transition group-hover:bg-plum-900 group-hover:text-gold-300">
                 <Icon width={22} height={22} />
               </span>
-              <p className="mt-6 text-[11px] font-medium uppercase tracking-[0.22em] text-gold-600">{t}</p>
-              <p className="mt-1 break-all font-medium text-plum-900">{body}</p>
+              <p className="mt-3 text-[11px] sm:mt-6 font-medium uppercase tracking-[0.22em] text-gold-600">{t}</p>
+              <p className="mt-1 break-all text-sm font-medium sm:text-base text-plum-900">{body}</p>
             </a>
           ))}
         </div>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           <form onSubmit={send} className="rounded-[2rem] border hairline bg-white p-7 sm:p-10">
-            <h2 className="text-4xl font-medium text-plum-900">Send a message</h2>
+            <h2 className="text-2xl font-medium text-plum-900 sm:text-4xl">Send a message</h2>
             <p className="mt-2 text-sm text-ink/55">It opens in WhatsApp, ready to send.</p>
             <label className="mt-8 block text-sm font-medium" htmlFor="name">Your name</label>
             <input id="name" value={name} onChange={(e) => setName(e.target.value)} className={input} placeholder="e.g. Priya" />
@@ -65,9 +65,9 @@ export default function Contact() {
 
           <div className="space-y-6">
             <div className="rounded-[2rem] bg-plum-900 p-7 text-white sm:p-10">
-              <h2 className="flex items-center gap-3 text-4xl font-medium"><MapPinIcon width={26} height={26} className="text-gold-400" /> Visit the shop</h2>
+              <h2 className="flex items-center gap-3 text-2xl sm:text-4xl font-medium"><MapPinIcon width={26} height={26} className="text-gold-400" /> Visit the shop</h2>
               <address className="mt-4 not-italic leading-relaxed text-white/75">{SITE.address.map((l) => <span key={l} className="block">{l}</span>)}</address>
-              <h3 className="mt-8 flex items-center gap-3 text-3xl font-medium"><ClockIcon width={22} height={22} className="text-gold-400" /> Opening hours</h3>
+              <h3 className="mt-8 flex items-center gap-3 text-xl sm:text-3xl font-medium"><ClockIcon width={22} height={22} className="text-gold-400" /> Opening hours</h3>
               <ul className="mt-4 space-y-2 text-white/75">
                 {SITE.hours.map((h) => (
                   <li key={h.days} className="flex justify-between gap-4 border-b border-white/10 pb-2"><span>{h.days}</span><span className="text-gold-300">{h.time}</span></li>

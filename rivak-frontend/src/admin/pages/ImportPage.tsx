@@ -2,10 +2,9 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckIcon, DownloadIcon, UploadIcon } from '../../components/Icons'
 import { useApp } from '../../context/AppContext'
-import { useAuth } from '../../context/AuthContext'
 import { CATEGORIES } from '../../data/products'
 import { inr } from '../../lib/format'
-import { createMany, getAll, type ProductInput } from '../../lib/store'
+import { createMany, type ProductInput } from '../../lib/store'
 import { Badge, Card, PageHeader } from '../ui'
 
 const COLUMNS = [
@@ -52,8 +51,6 @@ function parse(rows: unknown[][]): Row[] {
   const col = Object.fromEntries(COLUMNS.map((c) => [c, idx(c)])) as Record<(typeof COLUMNS)[number], number>
 
   const out: Row[] = []
-  const taken = new Set<string>(getAll().map((p) => p.code))
-  const counters: Record<string, number> = {}
 
   rows.slice(1).forEach((r, i) => {
     if (r.every((c) => str(c) === '')) return
@@ -100,17 +97,8 @@ function parse(rows: unknown[][]): Row[] {
 
     let product: ProductInput | undefined
     if (!errors.length && cat) {
-      const prefix = { ladies: 'L', girls: 'G', boys: 'B' }[cat]!
-      let n = counters[cat] ?? Math.max(0, ...getAll().filter((p) => p.category === cat).map((p) => Number(p.code.split('-')[2]) || 0))
-      let code: string
-      do {
-        n += 1
-        code = `RVK-${prefix}-${String(n).padStart(4, '0')}`
-      } while (taken.has(code))
-      counters[cat] = n
-      taken.add(code)
       product = {
-        code, name, description, category: cat, price, discountPercent: discount > 0 ? discount : undefined,
+        name, description, category: cat, price, discountPercent: discount > 0 ? discount : undefined,
         sizes, colour, fabric: str(get('Fabric')) || '—', fit: str(get('Age range / Fit')) || '—',
         images: [img || PLACEHOLDER], inStock: inStock as boolean, featured: featured as boolean, isNew: isNew as boolean, active: active as boolean,
       }
@@ -121,7 +109,6 @@ function parse(rows: unknown[][]): Row[] {
 }
 
 export default function ImportPage() {
-  const { user } = useAuth()
   const { toast } = useApp()
   const navigate = useNavigate()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -165,10 +152,10 @@ export default function ImportPage() {
   const bad = (rows?.length ?? 0) - valid.length
   const catName = (s: string) => CATEGORIES.find((c) => c.slug === s)?.name ?? s
 
-  function doImport() {
+  async function doImport() {
     try {
-      const n = createMany(valid.map((r) => r.product!), user?.username ?? 'unknown')
-      toast(`${n} products imported`)
+      const { created } = await createMany(valid.map((r) => r.product!))
+      toast(`${created} products imported`)
       navigate('/admin/products')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Import failed.')
@@ -212,7 +199,7 @@ export default function ImportPage() {
           title={`3 · Review — ${fileName}`}
           subtitle={`${valid.length} ready to import${bad ? ` · ${bad} with problems (they will be skipped)` : ''}`}
           className="mt-6"
-          action={<button onClick={doImport} disabled={!valid.length} className="btn-plum !py-2.5 disabled:opacity-40"><CheckIcon width={17} height={17} /> Import {valid.length} product{valid.length === 1 ? '' : 's'}</button>}
+          action={<button onClick={() => void doImport()} disabled={!valid.length} className="btn-plum !py-2.5 disabled:opacity-40"><CheckIcon width={17} height={17} /> Import {valid.length} product{valid.length === 1 ? '' : 's'}</button>}
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[40rem] text-left text-sm">
@@ -223,7 +210,7 @@ export default function ImportPage() {
                 {rows.map((r) => (
                   <tr key={r.line} className={r.errors.length ? 'bg-red-50/50' : ''}>
                     <td className="py-3 pr-3 text-ink/45">{r.line}</td>
-                    <td className="pr-3 font-medium">{r.name}{r.product && <span className="block text-xs font-normal text-ink/40">{r.product.code}</span>}</td>
+                    <td className="pr-3 font-medium">{r.name}</td>
                     <td className="pr-3">{r.product ? catName(r.product.category) : '—'}</td>
                     <td className="pr-3">{r.product ? inr(r.product.price) : '—'}</td>
                     <td className="py-2">

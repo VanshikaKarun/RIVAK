@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { EyeIcon, EyeOffIcon } from '../../components/Icons'
 import { useAuth } from '../../context/AuthContext'
-import { DEMO_ADMIN } from '../../lib/auth'
 import { Field, inputCls } from '../ui'
 
 export default function Login() {
@@ -13,17 +12,20 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   if (user) return <Navigate to={user.mustChange ? '/admin/change-password' : '/admin'} replace />
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
+    setBusy(true)
     try {
-      const u = login(username, password)
+      const u = await login(username, password)
       navigate(u.mustChange ? '/admin/change-password' : (from ?? '/admin'), { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign in.')
+      setBusy(false)
     }
   }
 
@@ -66,15 +68,8 @@ export default function Login() {
 
           {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-          <button type="submit" className="btn-plum mt-7 w-full !py-3.5">Sign in</button>
+          <button type="submit" disabled={busy} className="btn-plum mt-7 w-full !py-3.5 disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in'}</button>
 
-          {import.meta.env.DEV && (
-            <p className="mt-6 rounded-xl border border-dashed border-gold-500/60 bg-gold-300/10 px-4 py-3 text-xs leading-relaxed text-ink/60">
-              <strong className="text-plum-900">Demo mode</strong> (only shown while developing): sign in with{' '}
-              <code className="rounded bg-white px-1.5 py-0.5">{DEMO_ADMIN.username}</code> /{' '}
-              <code className="rounded bg-white px-1.5 py-0.5">{DEMO_ADMIN.password}</code>. You&apos;ll be asked to choose a new password.
-            </p>
-          )}
           <Link to="/" className="mt-8 block text-center text-sm text-ink/50 hover:text-plum-900">← Back to website</Link>
         </form>
       </div>

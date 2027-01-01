@@ -19,3 +19,6 @@ tools/*_prev.*
 # Raw source photos (supplier-branded originals; processed copies live in rivak-frontend/public/products)
 Images/
 tools/
+
+# Image-cleaning experiment output, for review only
+Images-cleaned/

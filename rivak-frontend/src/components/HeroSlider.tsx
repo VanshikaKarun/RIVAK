@@ -18,7 +18,7 @@ export default function HeroSlider({ items }: { items: Product[] }) {
   const cur = items[i]
 
   return (
-    <div className="relative mx-auto w-full max-w-[26rem] lg:max-w-[30rem]">
+    <div className="relative mx-auto w-full max-w-[15rem] sm:max-w-[22rem] lg:max-w-[30rem]">
       <div className="absolute -inset-3 rounded-t-full border border-gold-500/50 sm:-inset-4" />
       <div className="absolute -right-6 top-1/3 hidden h-28 w-28 rounded-full bg-gold-400/25 blur-2xl sm:block" />
 
@@ -38,14 +38,13 @@ export default function HeroSlider({ items }: { items: Product[] }) {
       {/* caption card */}
       <Link
         to={`/product/${cur.code}`}
-        className="group absolute -bottom-5 left-1/2 flex w-[88%] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl bg-white/90 p-4 shadow-xl shadow-plum-900/15 backdrop-blur-md transition hover:bg-white sm:-left-8 sm:w-72 sm:translate-x-0"
+        className="group absolute -bottom-5 left-1/2 flex w-[88%] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl bg-white/90 p-2.5 sm:p-4 shadow-xl shadow-plum-900/15 backdrop-blur-md transition hover:bg-white sm:-left-8 sm:w-72 sm:translate-x-0"
       >
         <span className="min-w-0">
-          <span className="block truncate text-[11px] uppercase tracking-[0.18em] text-gold-600">Featured</span>
-          <span className="block truncate font-medium text-plum-900">{cur.name}</span>
-          <span className="text-sm text-ink/60">{inr(salePrice(cur))}</span>
+          <span className="block truncate text-[13px] font-medium text-plum-900 sm:text-base">{cur.name}</span>
+          <span className="text-xs text-ink/60 sm:text-sm">{inr(salePrice(cur))}</span>
         </span>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-plum-900 text-white transition group-hover:bg-gold-500 group-hover:text-plum-950">
+        <span className="flex h-8 w-8 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-plum-900 text-white transition group-hover:bg-gold-500 group-hover:text-plum-950">
           <ArrowRightIcon width={18} height={18} />
         </span>
       </Link>

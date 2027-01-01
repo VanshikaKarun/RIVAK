@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { KeyIcon, PlusIcon, TrashIcon } from '../../components/Icons'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
@@ -9,30 +9,38 @@ import { Badge, Card, ConfirmDialog, Field, inputCls, PageHeader, Toggle } from 
 export default function Users() {
   const { user: me } = useAuth()
   const { toast } = useApp()
-  const [users, setUsers] = useState<AdminUser[]>(listUsers)
+  const [users, setUsers] = useState<AdminUser[]>([])
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState({ username: '', name: '', role: 'STAFF' as Role, password: generatePassword() })
   const [error, setError] = useState('')
   const [reveal, setReveal] = useState<{ username: string; password: string; reason: string } | null>(null)
   const [del, setDel] = useState<AdminUser | null>(null)
 
-  const refresh = () => setUsers(listUsers())
+  const refresh = useCallback(
+    () => listUsers().then(setUsers).catch((e) => toast(e instanceof Error ? e.message : 'Could not load users.')),
+    [toast],
+  )
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
 
-  function attempt(fn: () => void, ok?: string) {
+  async function attempt(work: () => Promise<unknown>, ok?: string) {
     try {
-      fn()
-      refresh()
+      await work()
+      await refresh()
       if (ok) toast(ok)
+      return true
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Something went wrong')
+      return false
     }
   }
 
-  function add(e: FormEvent) {
+  async function add(e: FormEvent) {
     e.preventDefault()
     setError('')
     try {
-      createUser(form)
+      await createUser(form)
       setReveal({ username: form.username.trim(), password: form.password, reason: 'Account created' })
       setAdding(false)
       setForm({ username: '', name: '', role: 'STAFF', password: generatePassword() })
@@ -42,10 +50,9 @@ export default function Users() {
     }
   }
 
-  function reset(u: AdminUser) {
+  async function reset(u: AdminUser) {
     const pw = generatePassword()
-    attempt(() => resetPassword(u.username, pw))
-    setReveal({ username: u.username, password: pw, reason: 'Password reset' })
+    if (await attempt(() => resetPassword(u.id, pw))) setReveal({ username: u.username, password: pw, reason: 'Password reset' })
   }
 
   return (
@@ -113,14 +120,14 @@ export default function Users() {
                   {!u.active && <Badge tone="red">Disabled</Badge>}
                 </div>
                 <label className="flex items-center gap-2 text-xs text-ink/55">
-                  <Toggle label={`${u.name} active`} checked={u.active} disabled={isMe} onChange={(v) => attempt(() => updateUser(u.username, { active: v }), v ? 'Account enabled' : 'Account disabled')} />
+                  <Toggle label={`${u.name} active`} checked={u.active} disabled={isMe} onChange={(v) => attempt(() => updateUser(u.id, { active: v }), v ? 'Account enabled' : 'Account disabled')} />
                   Active
                 </label>
                 <select
                   aria-label={`Role for ${u.name}`}
                   value={u.role}
                   disabled={isMe}
-                  onChange={(e) => attempt(() => updateUser(u.username, { role: e.target.value as Role }), 'Role updated')}
+                  onChange={(e) => attempt(() => updateUser(u.id, { role: e.target.value as Role }), 'Role updated')}
                   className="rounded-xl border border-plum-900/15 bg-white px-3 py-2 text-sm disabled:opacity-50"
                 >
                   <option value="STAFF">Staff</option>
@@ -145,7 +152,7 @@ export default function Users() {
           danger
           onCancel={() => setDel(null)}
           onConfirm={() => {
-            attempt(() => deleteUser(del.username), 'User deleted')
+            attempt(() => deleteUser(del.id), 'User deleted')
             setDel(null)
           }}
         />

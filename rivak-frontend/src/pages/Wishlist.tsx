@@ -27,10 +27,10 @@ export default function Wishlist() {
         Your favourites in one place. Send the whole list to us on WhatsApp in one tap.
       </PageHero>
 
-      <div className="container-x py-14">
+      <div className="container-x py-8 sm:py-14">
         {items.length === 0 ? (
           <div className="mx-auto max-w-md rounded-[2rem] border hairline bg-white px-8 py-20 text-center">
-            <p className="font-display text-5xl text-plum-900">Nothing saved yet</p>
+            <p className="font-display text-2xl text-plum-900 sm:text-5xl">Nothing saved yet</p>
             <p className="mt-3 text-ink/55">Tap the heart on any style to keep it here.</p>
             <Link to="/shop" className="btn-plum mt-8">Browse the collection</Link>
           </div>

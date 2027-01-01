@@ -4,15 +4,17 @@ import { WhatsAppIcon } from './Icons'
 
 /** Floating WhatsApp button. On phones it's replaced by the sticky bar on product pages. */
 export default function WhatsAppFab() {
-  const onProduct = useLocation().pathname.startsWith('/product/')
+  const { pathname } = useLocation()
+  // these pages have their own WhatsApp button on phones
+  const hideOnPhone = pathname.startsWith('/product/') || pathname === '/cart'
   return (
     <a
       href={waLink(generalMessage())}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat with us on WhatsApp"
-      className={`group fixed bottom-5 right-5 z-30 items-center gap-2 rounded-full bg-wa p-3.5 text-white shadow-xl shadow-black/20 transition hover:bg-wa-dark hover:shadow-2xl ${
-        onProduct ? 'hidden md:flex' : 'flex'
+      className={`group fixed bottom-4 right-4 z-30 items-center gap-2 rounded-full bg-wa p-3 sm:p-3.5 text-white shadow-xl shadow-black/20 transition hover:bg-wa-dark hover:shadow-2xl ${
+        hideOnPhone ? 'hidden md:flex' : 'flex'
       }`}
     >
       <WhatsAppIcon width={26} height={26} />
