@@ -64,8 +64,10 @@ export async function request<T>(path: string, options: { method?: string; body?
   }
 
   const data = await res.json().catch(() => null)
+  // a hosting "waking up" page is HTML, not our API
+  const holdingPage = res.headers.get('content-type')?.includes('text/html') ?? false
   // gateways and the dev proxy answer 5xx without our JSON message when the backend is off
-  if ([502, 503, 504].includes(res.status) || (res.status >= 500 && !data?.message)) {
+  if (holdingPage || [502, 503, 504].includes(res.status) || (res.status >= 500 && !data?.message)) {
     setDown(true)
     throw new ApiError(UNREACHABLE, res.status)
   }

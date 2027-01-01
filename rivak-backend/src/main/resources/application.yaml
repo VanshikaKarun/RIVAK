@@ -1,3 +1,7 @@
+server:
+  # hosts such as Render say which port to listen on
+  port: ${PORT:8080}
+
 spring:
   application:
     name: rivak-backend
@@ -28,3 +32,5 @@ rivak:
     # where uploaded photos are saved, and the address the browser uses to load them
     dir: ${RIVAK_UPLOAD_DIR:./uploads}
     public-base-url: ${RIVAK_PUBLIC_URL:}
+    # cloudinary://key:secret@cloud - when set, uploads go to Cloudinary instead of the folder above
+    cloudinary-url: ${CLOUDINARY_URL:}

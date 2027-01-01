@@ -1,0 +1,9 @@
+.gradle
+build
+bin
+out
+uploads
+.idea
+*.iml
+.env
+.env.*

@@ -6,6 +6,7 @@ import { CATEGORIES } from '../data/products'
 import type { Category, ListParams, Product } from '../types'
 import { salePrice } from './format'
 import { mediaUrl, request } from './http'
+import { searchMatcher } from './search'
 
 const FRESH_MS = 15000
 let cache: { at: number; items: Promise<Product[]> } | null = null
@@ -39,19 +40,14 @@ export const getCategory = (slug: string) => tick(CATEGORIES.find((c) => c.slug 
 
 export async function listProducts(params: ListParams = {}): Promise<Product[]> {
   const { category, q, sort = 'new', size, price, inStockOnly, featuredOnly } = params
-  let items = (await catalog()).slice()
+  const all = await catalog()
+  let items = all.slice()
 
   if (category) {
     const leaves = leafSlugs(category)
     items = items.filter((p) => leaves.includes(p.category))
   }
-  if (q?.trim()) {
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean)
-    items = items.filter((p) => {
-      const hay = `${p.name} ${p.code} ${p.colour} ${p.fabric} ${p.description}`.toLowerCase()
-      return terms.every((t) => hay.includes(t))
-    })
-  }
+  if (q?.trim()) items = items.filter(searchMatcher(q, all))
   if (size) items = items.filter((p) => p.sizes.includes(size))
   if (price) {
     const [lo, hi] = price.split('-')
