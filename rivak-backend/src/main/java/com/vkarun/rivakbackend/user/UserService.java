@@ -1,5 +1,7 @@
 package com.vkarun.rivakbackend.user;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +17,8 @@ import com.vkarun.rivakbackend.common.ApiException;
 @Service
 @Transactional
 public class UserService {
+
+    private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
     private static final Pattern USERNAME = Pattern.compile("^[a-z0-9._-]{3,20}$");
 
@@ -44,6 +48,9 @@ public class UserService {
                 user != null ? user.getPasswordHash() : dummyHash);
         if (user == null || !passwordOk || !user.isActive()) {
             limiter.failure(name);
+            // only well-formed names are logged: people sometimes type a password into this box
+            log.warn("Failed login for {}: {}", USERNAME.matcher(name).matches() ? name : "(not a valid username)",
+                    user == null ? "no such user" : !passwordOk ? "wrong password" : "account disabled");
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Incorrect username or password.");
         }
         limiter.success(name);

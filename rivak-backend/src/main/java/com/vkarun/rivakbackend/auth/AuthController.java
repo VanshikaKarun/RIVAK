@@ -1,5 +1,7 @@
 package com.vkarun.rivakbackend.auth;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +23,8 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+
     private final UserService users;
     private final JwtService jwt;
 
@@ -31,7 +35,9 @@ public class AuthController {
 
     @PostMapping("/login")
     AuthResponse login(@Valid @RequestBody LoginRequest req) {
-        return response(users.authenticate(req.username(), req.password()));
+        AppUser user = users.authenticate(req.username(), req.password());
+        log.info("Login: {}", user.getUsername());
+        return response(user);
     }
 
     @GetMapping("/me")
@@ -42,7 +48,9 @@ public class AuthController {
     /** Also the only call a user flagged "must change password" may make besides /me. */
     @PostMapping("/change-password")
     AuthResponse changePassword(Authentication auth, @Valid @RequestBody ChangePasswordRequest req) {
-        return response(users.changePassword(auth.getName(), req.currentPassword(), req.newPassword()));
+        AppUser user = users.changePassword(auth.getName(), req.currentPassword(), req.newPassword());
+        log.info("Password changed: {}", user.getUsername());
+        return response(user);
     }
 
     private AuthResponse response(AppUser user) {

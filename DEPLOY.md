@@ -21,8 +21,8 @@ Render builds from GitHub, so the changes must be committed, pushed and merged i
 
 1. Sign up at cloudinary.com (free plan).
 2. Open **Settings → API Keys**.
-3. Copy the **API environment variable**. Use only the part after `CLOUDINARY_URL=`:
-   `cloudinary://API_KEY:API_SECRET@CLOUD_NAME` (put the real secret in place of any `<...>` or `***`).
+3. Copy the **Cloud name** (also on the Dashboard), **API key** and **API secret**, and join them into one value,
+   with no spaces or `< >`: `cloudinary://API_KEY:API_SECRET@CLOUD_NAME`
 
 ## 2. Neon (database)
 
@@ -110,6 +110,24 @@ Repeat steps 2–6 with separate services and a separate database, changing only
 
 Before inviting customers: replace photos that show supplier names or handwriting, and confirm the
 opening hours in `rivak-frontend/src/config/site.ts`.
+
+## Reading the logs
+
+Render → your backend → **Logs**. Every request writes one line, and all lines from the same request
+share a short id:
+
+```
+INFO [3f9a1c2e priya] ... Product updated: RVK-L-0004
+INFO [3f9a1c2e priya] ... PUT /api/admin/products/RVK-L-0004 -> 200 (84 ms)
+```
+
+- An error message ending in `(ref: 3f9a1c2e)` can be found by searching the logs for that id.
+  Ask staff to send a screenshot with it.
+- Search for `ERROR` for crashes (the full trace follows), `WARN` for failed logins and server errors.
+- For more detail, set `RIVAK_LOG_LEVEL` = `DEBUG`, and remove it afterwards.
+- Passwords and login tokens are not logged.
+- Render keeps logs only for a limited number of days (it depends on the plan), so copy what you need.
+- Problems inside a visitor's browser don't reach these logs. Press F12 → **Console** and look for `[rivak]`.
 
 ## If something goes wrong
 

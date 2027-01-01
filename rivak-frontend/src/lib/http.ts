@@ -58,12 +58,14 @@ export async function request<T>(path: string, options: { method?: string; body?
       body: body === undefined ? undefined : form ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-  } catch {
+  } catch (error) {
+    console.warn(`[rivak] ${method} ${path}: no reply`, error)
     setDown(true)
     throw new ApiError(UNREACHABLE, 0)
   }
 
   const data = await res.json().catch(() => null)
+  if (!res.ok) console.warn(`[rivak] ${method} ${path}: ${res.status}`, data?.message ?? '')
   // a hosting "waking up" page is HTML, not our API
   const holdingPage = res.headers.get('content-type')?.includes('text/html') ?? false
   // gateways and the dev proxy answer 5xx without our JSON message when the backend is off

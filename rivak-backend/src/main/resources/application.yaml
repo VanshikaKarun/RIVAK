@@ -18,6 +18,14 @@ spring:
       max-file-size: 6MB
       max-request-size: 6MB
 
+logging:
+  pattern:
+    # request id and signed-in user on every line
+    level: "%5p [%X{requestId:-} %X{user:-}]"
+  level:
+    # set RIVAK_LOG_LEVEL=DEBUG for more detail while chasing a problem
+    com.vkarun.rivakbackend: ${RIVAK_LOG_LEVEL:INFO}
+
 rivak:
   jwt:
     secret: ${RIVAK_JWT_SECRET}

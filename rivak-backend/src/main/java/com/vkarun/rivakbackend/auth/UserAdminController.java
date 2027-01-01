@@ -1,5 +1,7 @@
 package com.vkarun.rivakbackend.auth;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -27,6 +29,8 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/admin/users")
 public class UserAdminController {
 
+    private static final Logger log = LoggerFactory.getLogger(UserAdminController.class);
+
     private final UserService users;
 
     public UserAdminController(UserService users) {
@@ -41,23 +45,29 @@ public class UserAdminController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     UserView create(@Valid @RequestBody CreateUserRequest req) {
-        return UserView.of(users.create(req.username(), req.name(), req.role(), req.password()));
+        var made = users.create(req.username(), req.name(), req.role(), req.password());
+        log.info("User created: {} ({})", made.getUsername(), made.getRole());
+        return UserView.of(made);
     }
 
     @PatchMapping("/{id}")
     UserView update(@PathVariable Long id, Authentication auth, @Valid @RequestBody UpdateUserRequest req) {
-        return UserView.of(users.update(id, auth.getName(), req.name(), req.role(), req.active()));
+        var saved = users.update(id, auth.getName(), req.name(), req.role(), req.active());
+        log.info("User updated: {} role={} active={}", saved.getUsername(), saved.getRole(), saved.isActive());
+        return UserView.of(saved);
     }
 
     @PostMapping("/{id}/reset-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest req) {
         users.resetPassword(id, req.password());
+        log.info("Password reset for user id {}", id);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable Long id, Authentication auth) {
         users.delete(id, auth.getName());
+        log.info("User deleted: id {}", id);
     }
 }

@@ -4,6 +4,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -19,6 +20,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<Map<String, String>> unreadable(HttpMessageNotReadableException e) {
+        log.info("Unreadable request body: {}", e.getClass().getSimpleName());
         return ResponseEntity.badRequest().body(Map.of("message", "The request was not valid. Check the values and try again."));
     }
 
@@ -29,7 +31,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Map<String, String>> api(ApiException e) {
-        return ResponseEntity.status(e.getStatus()).body(Map.of("message", e.getMessage()));
+        log.info("Refused: {} {}", e.getStatus().value(), e.getMessage());
+        String message = e.getStatus().is5xxServerError() ? withReference(e.getMessage()) : e.getMessage();
+        return ResponseEntity.status(e.getStatus()).body(Map.of("message", message));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -38,6 +42,7 @@ public class GlobalExceptionHandler {
                 .findFirst()
                 .map(f -> f.getDefaultMessage())
                 .orElse("Invalid request.");
+        log.info("Invalid input: {}", msg);
         return ResponseEntity.badRequest().body(Map.of("message", msg));
     }
 
@@ -50,6 +55,12 @@ public class GlobalExceptionHandler {
             throw e; // let Spring and Spring Security produce their normal 401/403/404/405 responses
         }
         log.error("Unhandled error", e);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Something went wrong. Please try again."));
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", withReference("Something went wrong. Please try again.")));
+    }
+
+    /** The id to search the logs for, shown to whoever hit the error. */
+    private static String withReference(String message) {
+        String id = MDC.get(RequestLogFilter.REQUEST_ID);
+        return id == null ? message : message + " (ref: " + id + ")";
     }
 }
